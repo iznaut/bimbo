@@ -1,7 +1,6 @@
 import fs from "node:fs/promises"
 import { join } from "node:path"
 import { sendBlueskyPostWithEmbed } from "./utils.ts"
-
 import strings from "../config/strings.js"
 
 let queuedPosts = []
@@ -38,21 +37,12 @@ async function resolveUrl(url) {
 }
 
 export async function setupDomainVerification(handle, outputPath) {
-    let did
+    const did = await resolveHandle(handle)
 
-    try {
-        did = await resolveHandle(handle)
-
-        const WELL_KNOWN_PATH = join(outputPath, ".well-known")
-        await fs.mkdir(WELL_KNOWN_PATH)
-        await fs.writeFile(join(WELL_KNOWN_PATH, "atproto-did"), did)
-
-        logger.info(
-            strings.generator.bsky.domainVerification.success(handle, did),
-        )
-    } catch (err) {
-        return err
-    }
+    const wellKnownFilePath = join(outputPath, ".well-known")
+    await fs.mkdir(wellKnownFilePath)
+    await fs.writeFile(join(wellKnownFilePath, "atproto-did"), did)
+    return did
 }
 
 export function queuePost(pageData /*, siteUrl*/) {
@@ -65,7 +55,7 @@ export function queuePost(pageData /*, siteUrl*/) {
     const postMeta = {
         path: pageData.path,
         text: `new post: ${pageData.title}`,
-        url: new URL(pageData.url, pageData.site.url).href,
+        url: new URL(pageData._relativeUrl, pageData.site.url).href,
         title: pageData.title,
         description: pageData.description,
         thumb: new Blob([]),

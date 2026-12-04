@@ -27,7 +27,10 @@ let watcher
 let buildData
 
 // TODO use helper functions in templater.js
+// TODO optimize this, find out what's taking longest (especially on first run)
+// TODO also: modifying multiple files at once can cause concurrent builds!
 export async function build(isPostDeploy = false) {
+    console.time("build")
     logger.info(strings.generator.buildStart(isPostDeploy))
 
     const projectPaths = activeProject.paths
@@ -226,7 +229,10 @@ export async function build(isPostDeploy = false) {
         // TODO never exists bc _site gets wiped every build
         // if (!existsSync(path.join(getJoinedPath(config.PROJECT_PATHS.OUTPUT), '.well-known/atproto-did'))) {
         //     try {
-        //         await setupDomainVerification(bskyHandle, getJoinedPath(config.PROJECT_PATHS.OUTPUT))
+        //         const did = await setupDomainVerification(bskyHandle, getJoinedPath(config.PROJECT_PATHS.OUTPUT))
+        //         logger.info(
+        //             strings.generator.bsky.domainVerification.success(handle, did),
+        //         )
         //     } catch (err) {
         //         logger.warn(
         //             strings.generator.bsky.domainVerification.fail(bskyHandle),
@@ -242,6 +248,8 @@ export async function build(isPostDeploy = false) {
     // if (APP_SETTINGS.get("settings.openPreviewOnChange")) {
     //     openBrowserPreview()
     // }
+
+    console.timeEnd("build")
 }
 
 let lastProjectMeta

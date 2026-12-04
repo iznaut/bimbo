@@ -12,7 +12,7 @@
         "dev": "npx electronmon . --dev --trace-warnings"
     },
     "dependencies": {
-        "@atproto/api": "^0.14.20",
+        "@atproto/api": "^0.25.0",
         "@indiefellas/nekoweb-api": "^2.2.0",
         "@mdit/plugin-attrs": "^0.16.7",
         "@mdit/plugin-img-size": "^0.23.2",

@@ -10,6 +10,8 @@ import { openPageInWindow } from "../window.js"
 export function getProjectsMenu() {
     const submenu = [
         ...projects.list.map((projectPath, index) => {
+            // TODO load all projects when bimbo starts and keep in memory
+            // because every tray rebuild causes 2 file reads per project
             const project = projects.getFromPath(projectPath)
             const relativePath = path.relative(APP_PATH, project.paths.ROOT)
             const isStarter =

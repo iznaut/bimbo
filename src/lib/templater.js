@@ -5,8 +5,8 @@ import { join as pathJoin } from "node:path"
 import { attrs } from "@mdit/plugin-attrs"
 import { imgSize } from "@mdit/plugin-img-size"
 
-import electronHelpers from "./handlebars/electron-helpers.js"
-import siteHelpers from "./handlebars/site-helpers.js"
+import electronHelpers from "../handlebars/electron-helpers.js"
+import siteHelpers from "../handlebars/site-helpers.js"
 
 export async function getFrontMatterFromFile(filepath) {
     const fm = (await import("front-matter")).default

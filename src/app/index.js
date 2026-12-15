@@ -12,10 +12,10 @@ import {
 } from "./electron.js"
 import config from "../config/index.js"
 import projects from "./projects.js"
-import { deploy, getNeocitiesApiKey } from "../deploy.js"
+import { deploy, getNeocitiesApiKey } from "../lib/deploy.js"
 import strings from "../config/strings.js"
 import urls from "../config/urls.js"
-import { build } from "../site-generator.js"
+import { build } from "../lib/site-generator.js"
 // import { resolveHandle as resolveBlueskyHandle } from "../bluesky/main.js"
 import { createNewProject, activeProject } from "../index.js"
 import { checkVersion, CURRENT_VERSION } from "./version.js"
@@ -25,6 +25,19 @@ import {
     showUpdateNoticeInTray,
 } from "./tray/index.js"
 import { configureCrashReporting } from "./bugsplat.js"
+
+global.logger = winston.createLogger({
+    level: "info",
+    format: winston.format.json(),
+    transports: [
+        new winston.transports.Console({
+            format: winston.format.combine(
+                winston.format.simple(),
+                winston.format.colorize({ all: true }),
+            ),
+        }),
+    ],
+})
 
 configureCrashReporting()
 

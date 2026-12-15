@@ -1,5 +1,5 @@
 import config from "./index.js"
-import { IS_PLUS_MODE } from "../deploy.js"
+import { IS_PLUS_MODE } from "../lib/deploy.js"
 
 export default {
     app: {
@@ -65,10 +65,11 @@ export default {
         missingProject: (path) =>
             `unable to find project, removing from list: ${path}`,
         userConfigSaved: (filepath, keys) =>
-            `wrote user config to ${filepath} (${keys})`,
+            `wrote user config to ${filepath} (${keys.join(", ")})`,
         deployStart: "🌐 user requested deployment",
         postDeployStart: "starting secondary deployment",
-        configParseFailed: (filepath) => `failed to parse ${filepath}, site builds paused until fixed`
+        configParseFailed: (filepath) =>
+            `failed to parse ${filepath}, site builds paused until fixed`,
     },
     update: {
         none: "no updates available",

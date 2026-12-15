@@ -1,9 +1,9 @@
 import * as path from "node:path"
 import * as fs from "node:fs/promises"
-import strings from "./config/strings.js"
+import strings from "../config/strings.js"
 // import { arePostsQueued } from "./bluesky/main.js"
 import { pauseWatcher, watch } from "./site-generator.js"
-import { activeProject } from "./index.js"
+import { activeProject } from "../index.js"
 
 export const IS_PLUS_MODE = true
 

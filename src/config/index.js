@@ -3,7 +3,7 @@ import pkg from "../../package.json" with { type: "json" }
 
 const DEV_MODE = process.argv.includes("--dev")
 
-let exports = {
+const exports = {
     APP_NAME: pkg.name,
     DEV_MODE,
     CONFIG_EXTENSION: ".yaml",
@@ -34,7 +34,7 @@ let exports = {
 
 exports.PROJECT_PATHS = {
     ROOT: ".",
-    CONFIG_FILE: "project" + exports.CONFIG_EXTENSION,
+    CONFIG_FILE: "project" + exports.CONFIG_EXTENSION, // TODO rename to PROJECT_FILE
     SECRETS_FILE: "secrets" + exports.CONFIG_EXTENSION,
     CONTENT: "content",
     SNIPPETS: "content/snippets",

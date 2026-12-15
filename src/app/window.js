@@ -1,7 +1,7 @@
 import * as path from "node:path"
 import { fileURLToPath } from "url"
 import { app, BrowserWindow } from "electron"
-import { renderFormToHtml } from "../templater.js"
+import { renderFormToHtml } from "../lib/templater.js"
 import { openExternalUrl } from "./electron.js"
 
 const __filename = fileURLToPath(import.meta.url)

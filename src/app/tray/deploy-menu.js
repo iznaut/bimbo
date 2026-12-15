@@ -3,14 +3,14 @@ import {
     deployMethods,
     IS_PLUS_MODE,
     verifyDeployConfig,
-} from "../../deploy.js"
+} from "../../lib/deploy.js"
 import strings from "../../config/strings.js"
 import { renderFormInWindow, openPageInWindow } from "../window.js"
 import { Menu } from "electron"
 import urls from "../../config/urls.js"
 import { activeProject } from "../../index.js"
 import { APP_SETTINGS, openExternalUrl, showPrompt } from "../electron.js"
-import { deploy } from "../../deploy.js"
+import { deploy } from "../../lib/deploy.js"
 
 export function getDeployMenuItems() {
     if (!IS_PLUS_MODE) {

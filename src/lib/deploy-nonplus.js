@@ -1,4 +1,4 @@
-import strings from "./config/strings.js"
+// import strings from "./config/strings.js"
 
 export const IS_PLUS_MODE = false
 

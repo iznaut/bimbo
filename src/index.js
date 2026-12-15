@@ -1,26 +1,12 @@
 import * as fs from "node:fs/promises"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync } from "node:fs"
 import * as path from "node:path"
-import _ from "lodash"
-import winston from "winston"
-import { parse as yamlParse, stringify as yamlStringify } from "yaml"
 
 import config from "./config/index.js"
-import strings from "./config/strings.js"
-import { PROJECT_CONFIG_OPTIONS } from "./front-matter.js"
+import { PROJECT_CONFIG_OPTIONS } from "./lib/front-matter.js"
+import { ProjectFile } from "./lib/project-file.ts"
 
-global.logger = winston.createLogger({
-    level: "info",
-    format: winston.format.json(),
-    transports: [
-        new winston.transports.Console({
-            format: winston.format.combine(
-                winston.format.simple(),
-                winston.format.colorize({ all: true }),
-            ),
-        }),
-    ],
-})
+// TODO delete this file, it's not an entry point. move this stuff to other files
 
 export let activeProject = null
 
@@ -87,6 +73,8 @@ export async function createNewProject(destinationPath, starter) {
 
 export class Project {
     paths
+    #configFile
+    #secretsFile
 
     constructor(rootPath) {
         this.paths = Object.fromEntries(
@@ -97,24 +85,24 @@ export class Project {
                 ],
             ),
         )
-
-        if (!existsSync(this.paths.CONFIG_FILE)) {
-            return Error(`${this.paths.CONFIG_FILE} does not exist`)
-        }
+        // will throw if file not found
+        this.#configFile = new ProjectFile(this.paths.CONFIG_FILE, true)
+        // will return empty object if file not found
+        this.#secretsFile = new ProjectFile(this.paths.SECRETS_FILE)
     }
 
     get config() {
-        return readConfigFile(this.paths.CONFIG_FILE)
+        return this.#configFile.data
     }
     async updateConfig(data) {
-        await updateConfigFile(this.paths.CONFIG_FILE, data)
+        await this.#configFile.updateData(data)
     }
 
     get secrets() {
-        return readConfigFile(this.paths.SECRETS_FILE)
+        return this.#secretsFile.data
     }
     async updateSecrets(data) {
-        await updateConfigFile(this.paths.SECRETS_FILE, data)
+        await this.#secretsFile.updateData(data)
     }
 
     get globals_meta() {
@@ -133,21 +121,4 @@ export class Project {
     get title() {
         return this.globals_meta.title || "untitled project"
     }
-}
-
-function readConfigFile(filepath) {
-    return existsSync(filepath) ? parseYamlFile(filepath) : {}
-}
-
-async function updateConfigFile(filepath, newData = {}) {
-    const configData = existsSync(filepath) ? parseYamlFile(filepath) : {}
-    await fs.writeFile(filepath, yamlStringify(_.merge(configData, newData)))
-
-    const UPDATED_KEYS = Object.keys(newData)
-    logger.info(strings.logMsg.userConfigSaved(filepath, UPDATED_KEYS))
-    return UPDATED_KEYS
-}
-
-function parseYamlFile(filepath) {
-    return yamlParse(readFileSync(filepath, "utf-8"))
 }

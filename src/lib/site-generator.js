@@ -9,16 +9,16 @@ import { parse as yamlParse } from "yaml"
 // import * as feather from "feather-icons"
 import chokidar from "chokidar"
 
-import { activeProject } from "./index.js"
-import config from "./config/index.js"
-import strings from "./config/strings.js" // TODO export separate categories? (e.g. {generator} from strings)
+import { activeProject } from "../index.js" // TODO build() should accept a project argument
+import config from "../config/index.js"
+import strings from "../config/strings.js" // TODO export separate categories? (e.g. {generator} from strings)
 import {
     // queuePost,
     // setupDomainVerification,
     arePostsQueued,
     submitQueuedPosts,
     // resolveHandle,
-} from "./bluesky/main.js"
+} from "../bluesky/main.js"
 import { compile, getFrontMatterFromFile, renderMdToHtml } from "./templater.js"
 
 let server

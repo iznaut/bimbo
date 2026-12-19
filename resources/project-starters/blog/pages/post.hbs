@@ -24,7 +24,7 @@
                 {{> bsky-comments}}
             {{/if}}
             <div id="nextprev">
-                {{#if (isCollectionSortAscending "allPosts" "date")}}
+                {{#if (isCollectionSortAscending "posts" "date")}}
                     {{#if _nextPage}}
                         <a href="{{ _nextPage._relativeUrl }}">« previous post</a>
                         |

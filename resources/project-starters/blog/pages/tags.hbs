@@ -1,13 +1,11 @@
 <!DOCTYPE html>
 <html>
     {{> head}}
-
     <body>
         <div id="container">
             {{> navbar}}
             <div id="content">
-                <h1>{{ title }}</h1>
-                {{{ _content }}}
+                {{> body}}
                 {{> post-list-tagged}}
             </div>
             {{> footer}}

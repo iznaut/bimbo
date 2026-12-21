@@ -18,19 +18,19 @@ defaults:                                   # these are fallback values. more sp
 
 collections:
     - name: navPages                        # collections can be accessed in templates using this name with a $ prefix (e.g. $navPages)
-      filter:
-          - key: navIndex                   # this filter returns only pages that have a `navIndex` key
-      sort:
-          - key: navIndex                   # this orders the pages by descending `navIndex` value
-            order: ascending
-    - name: allPosts
-      filter:
-          - key: _subfolder                 # keys with an _ prefix are auto-generated
-            value: posts                    # this filter returns only pages that are inside the `content/posts`
+      pages:
+          - index
+          - archive
+          - tags
+          - about
+    - name: posts
+      template: post
+      content: posts                 # this filter returns only pages that are inside the `content/posts` folder
       sort:
           - key: date
             order: descending
-      rss: true                             # this will generate a `feed.xml` file listing the posts included in the "allPosts" group
+      rss: true                             # this will generate a `feed.xml` file listing all pages generated in this collection
     - name: tagged
       group:
-        - key: tags
+        - collection: posts
+          key: tags

@@ -39,8 +39,8 @@ exports.PROJECT_PATHS = {
     CONTENT: "content",
     SNIPPETS: "content/snippets",
     DATA: "data",
-    TEMPLATES: "templates",
-    PARTIALS: "templates/partials",
+    TEMPLATES: "pages",
+    PARTIALS: "pages/partials",
     STATIC: "static",
     OUTPUT: "_site",
 }

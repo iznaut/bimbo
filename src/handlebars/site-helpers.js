@@ -22,8 +22,9 @@ export default {
         return valid[0]
     },
     isCollectionSortAscending: function (name, key, options) {
+        // TODO shouldn't have hardcoded ".rules" here
         const SORTS = _.find(
-            options.data.root._project_meta.collections, // options.data.root == all page data
+            options.data.root._project_meta.rules, // options.data.root == all page data
             (v) => v.name == name,
         ).sort
 

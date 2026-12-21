@@ -1,0 +1,7 @@
+{{#with (lookup _content [_pageName]) as |page|}}
+    <h1>
+        {{ page.title }}
+    </h1>
+
+    {{{ page._body }}}
+{{/with}}

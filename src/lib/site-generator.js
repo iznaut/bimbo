@@ -1,6 +1,6 @@
 import * as path from "node:path"
 import * as fs from "node:fs/promises"
-import { existsSync } from "node:fs"
+import { existsSync, readdirSync } from "node:fs"
 
 import _ from "lodash"
 import { parse as yamlParse } from "yaml"
@@ -43,7 +43,7 @@ export async function build(isPostDeploy = false) {
         return
     }
 
-    buildData = { _pages: [], _data: {}, collections: {} }
+    buildData = { _pages: [], _content: {}, collections: {} }
 
     // delete previous build
     if (existsSync(projectPaths.OUTPUT)) {
@@ -55,60 +55,122 @@ export async function build(isPostDeploy = false) {
     }
     await fs.mkdir(projectPaths.OUTPUT)
 
-    if (existsSync(projectPaths.DATA)) {
-        // TODO - find out why i'm using promise readdir sometimes
-        const dataFilepaths = await fs.readdir(projectPaths.DATA, {
-            recursive: true,
-        })
-
-        await Promise.all(
-            dataFilepaths.map(async (filepath) => {
-                const rawData = await fs.readFile(
-                    path.join(projectPaths.DATA, filepath),
-                    "utf-8",
-                )
-                const dataName = path.basename(filepath, path.extname(filepath))
-
-                // TODO clean this up
-                try {
-                    if (path.extname(filepath) == ".json") {
-                        buildData._data[dataName] = JSON.parse(rawData)
-                    }
-                    if (path.extname(filepath) == ".yaml") {
-                        buildData._data[dataName] = yamlParse(rawData)
-                    }
-                    if (path.extname(filepath) == ".txt") {
-                        buildData._data[dataName] = rawData.split("\n")
-                    }
-                    // eslint-disable-next-line no-unused-vars
-                } catch (e) {
-                    logger.warn("failed to parse data from " + dataName) // TODO string
-                }
-            }),
-        )
-    }
-
-    const contentPaths = await fs.readdir(projectPaths.CONTENT, {
+    // TODO - find out why i'm using promise readdir sometimes
+    const contentFilepaths = await fs.readdir(projectPaths.CONTENT, {
         recursive: true,
     })
-    for (const contentPath of contentPaths) {
-        if (path.extname(contentPath) !== config.CONTENT_EXTENSION) {
-            continue
-        }
-        const pageMeta = await getPageData(contentPath)
-        if (pageMeta) {
-            buildData._pages.push(pageMeta)
-        }
-    }
 
-    if (isPostDeploy && arePostsQueued()) {
-        await processBlueskyPosts()
-    }
+    // process all content files and store in buildData._content
+    await Promise.all(
+        contentFilepaths.map(async (filepath) => {
+            const absolutePath = path.join(projectPaths.CONTENT, filepath)
+            const contentExt = path.extname(filepath)
+            const contentName = path.basename(filepath, contentExt)
+
+            const getParsedData = {
+                md: async () => {
+                    const parsedData =
+                        await getFrontMatterFromFile(absolutePath)
+
+                    return { ...parsedData.attributes, _body: parsedData.body }
+                },
+                json: (rawData) => JSON.parse(rawData),
+                yaml: (rawData) => yamlParse(rawData),
+                txt: (rawData) => rawData.split("\n"),
+            }
+
+            try {
+                const rawContent = await fs.readFile(
+                    path.join(projectPaths.CONTENT, filepath),
+                    "utf-8",
+                )
+
+                buildData._content[contentName] =
+                    await getParsedData[contentExt.replace(".", "")](rawContent)
+                // eslint-disable-next-line no-unused-vars
+            } catch (e) {
+                logger.warn("failed to parse data from " + contentName) // TODO string
+            }
+        }),
+    )
+
+    await Promise.all(
+        buildData._pages.map(async (pageMeta) => await generatePage(pageMeta)),
+    )
 
     activeProject.collections_meta.forEach((ruleset) => {
+        let contentFilepaths = []
+        let templateFilepath
+
+        if (ruleset.content) {
+            contentFilepaths = [ruleset.content]
+
+            if (ruleset.content.includes("*")) {
+                contentFilepaths = readdirSync(
+                    path.join(
+                        projectPaths.CONTENT,
+                        ruleset.content.replace("*", ""),
+                    ),
+                )
+            }
+        }
+
+        const addPage = (templateFilepath, contentFilepath) => {
+            let pageMeta = getPageMeta(templateFilepath, contentFilepath)
+            if (pageMeta) {
+                buildData._pages.push(pageMeta)
+            }
+        }
+
+        if (ruleset.template) {
+            templateFilepath = path.join(
+                projectPaths.TEMPLATES,
+                ruleset.template,
+            )
+
+            if (contentFilepaths.length > 0) {
+                contentFilepaths.forEach((contentFilepath) =>
+                    addPage(templateFilepath, contentFilepath),
+                )
+            } else {
+                addPage(templateFilepath)
+            }
+        }
+
+        // const templatePaths = await fs.readdir(projectPaths.TEMPLATES, {
+        //     recursive: true,
+        // })
+        // for (const templatePath of templatePaths) {
+        //     if (
+        //         path.extname(templatePath) !== config.TEMPLATE_EXTENSION ||
+        //         templatePath.match(/\[(.*?)\]/gm)
+        //     ) {
+        //         continue
+        //     }
+
+        // }
+
+        // if not in a named ruleset, don't bother with collection logic
+        if (!ruleset.name) {
+            return
+        }
+
         const collectionName = config.PAGE_GROUP_PREFIX + ruleset.name
 
-        buildData.collections[collectionName] = buildData._pages
+        if (ruleset.pages) {
+            // TODO lol
+            buildData.collections[collectionName] = buildData._pages.filter(
+                (page) => {
+                    return ruleset.pages.includes(
+                        page._relativeUrl.replace("/", "").replace(".html", ""),
+                    )
+                },
+            )
+        } else {
+            buildData.collections[collectionName] = buildData._pages
+        }
+
+        // TODO remember what this does lmao
         ruleset.filter?.forEach((filter) => {
             buildData.collections[collectionName] = buildData.collections[
                 collectionName
@@ -180,21 +242,8 @@ export async function build(isPostDeploy = false) {
         })
     })
 
-    // TODO do something with snippets idk
-    if (existsSync(projectPaths.SNIPPETS)) {
-        const snippets = await fs.readdir(projectPaths.SNIPPETS)
-        buildData._snippets = Object.fromEntries(
-            await Promise.all(
-                snippets.map(async (snippetPath) => {
-                    const key = path.basename(snippetPath, ".md")
-                    const mdContent = await fs.readFile(
-                        path.join(projectPaths.SNIPPETS, snippetPath),
-                        "utf-8",
-                    )
-                    return [key, await renderMdToHtml(mdContent)]
-                }),
-            ),
-        )
+    if (isPostDeploy && arePostsQueued()) {
+        await processBlueskyPosts()
     }
 
     await Promise.all(
@@ -205,9 +254,9 @@ export async function build(isPostDeploy = false) {
         (g) => g.rss,
     )?.name
 
-    if (rssCollectionName) {
-        await generateRssFeed(config.PAGE_GROUP_PREFIX + rssCollectionName)
-    }
+    // if (rssCollectionName) {
+    //     await generateRssFeed(config.PAGE_GROUP_PREFIX + rssCollectionName)
+    // }
 
     // copy static pages
     await fs.cp(
@@ -326,63 +375,72 @@ export async function pauseWatcher() {
     }
 }
 
-async function getPageData(contentPath) {
-    const projectPaths = activeProject.paths
-    const absolutePath = path.join(projectPaths.CONTENT, contentPath)
-    const frontMatter = await getFrontMatterFromFile(absolutePath)
+function getPageMeta(templateFilepath, contentFilepath = "") {
+    // console.log(templateFilepath)
+    // console.log(contentFilepath)
+    const pageName = path
+        .basename(contentFilepath !== "" ? contentFilepath : templateFilepath)
+        .split(".")[0]
 
     const pageMeta = {
-        _filepath: absolutePath,
-        _subfolder: path.dirname(contentPath),
-        _relativeUrl:
-            "/" +
-            contentPath.replace(
-                config.CONTENT_EXTENSION,
-                config.PAGE_EXTENSION,
-            ),
-        _mdContent: frontMatter,
-        // _content added in generatePage()
+        _pageName: pageName,
+        _templateFilepath: templateFilepath,
+        // _subfolder: path.dirname(templateFilepath), // TODO review this stuff
+        _relativeUrl: "/" + pageName + config.BUILT_PAGE_EXTENSION,
     }
 
-    const contentDefaults = _.omit(activeProject.defaults_meta, "subfolders")
-    const subfolderDefaults =
-        activeProject.defaults_meta?.subfolders[pageMeta._subfolder] || {}
+    // TODO figure out default injection
+    // const contentDefaults = _.omit(activeProject.defaults_meta, "subfolders")
+    // const subfolderDefaults =
+    //     activeProject.defaults_meta?.subfolders[pageMeta._subfolder] || {}
 
-    _.merge(
-        pageMeta, // base object with generated values
-        contentDefaults, // project-wide default values
-        subfolderDefaults, // subfolder-specific default values
-        frontMatter.attributes, // page-specific values
-    )
+    // TODO figure out how redirects work in new model
+    // if (pageMeta.redirect) {
+    //     return
+    // }
 
-    const { readingTime } = await import("reading-time-estimator")
-    pageMeta.readingTime = readingTime(frontMatter.body).text
+    pageMeta.globals = activeProject.globals_meta
+    pageMeta._project_meta = activeProject.config // TODO _project_config?
+
+    if (contentFilepath !== "") {
+        const contentKey = contentFilepath.split(".")[0]
+
+        Object.assign(pageMeta, buildData._content[contentKey])
+    }
+
+    Object.assign(pageMeta, buildData.collections) // TODO not sure if still works?
+
+    // console.log(pageMeta)
+
+    // TODO handle collection defaults
 
     // TODO validators
     if (pageMeta.draft) {
-        logger.info(strings.generator.skipDraft(contentPath))
+        logger.info(strings.generator.skipDraft(templateFilepath))
         return
     }
 
-    // use filename as title if not defined
-    if (!pageMeta.title) {
-        pageMeta.title = path.basename(contentPath, config.CONTENT_EXTENSION)
-    }
+    // TODO reimplment all this junk somewhere
+    // const { readingTime } = await import("reading-time-estimator")
+    // pageMeta.readingTime = readingTime(frontMatter.body).text
 
-    if (pageMeta.redirect) {
-        pageMeta._relativeUrl = pageMeta.redirect
-    }
+    // use filename as title if not defined
+    // if (!pageMeta.title) {
+    //     pageMeta.title = path.basename(contentPath, config.CONTENT_EXTENSION)
+    // }
+
+    // if (pageMeta.redirect) {
+    //     pageMeta._relativeUrl = pageMeta.redirect
+    // }
 
     // const $ = cheerio.load(pageMeta._content)
 
     // if (!pageMeta.description) {
-    //     // TODO make this smarter
     //     pageMeta.description = $("p").html()
     // }
 
     // let firstImgUrl = $("img").prop("src")
 
-    // TODO figure this junk out
     // if (!pageMeta.headerImage) {
     //     pageMeta.headerImage = firstImgUrl || buildData.site.headerImage
     // }
@@ -396,35 +454,13 @@ async function getPageData(contentPath) {
     //     ).href
     // }
 
+    // console.log(pageMeta)
+
     return pageMeta
 }
 
 async function generatePage(pageMeta) {
     const projectPaths = activeProject.paths
-
-    if (pageMeta.redirect) {
-        return
-    }
-
-    pageMeta.globals = activeProject.globals_meta
-    pageMeta._content = await renderMdToHtml(pageMeta._mdContent.body)
-    pageMeta._project_meta = activeProject.config // TODO _project_config?
-    pageMeta._data = buildData._data // TODO not sure if this is best way to do this
-    pageMeta._snippets = buildData._snippets // review all of this lol
-    Object.assign(pageMeta, buildData.collections) // TODO not sure if still works?
-
-    if (!pageMeta.template) {
-        pageMeta.template = path.basename(pageMeta._filepath, ".md") + ".hbs"
-    }
-
-    const templatePath = path.join(projectPaths.TEMPLATES, pageMeta.template)
-
-    // get html template
-    if (!existsSync(templatePath)) {
-        logger.warn(strings.generator.missingTemplate)
-        return // TODO missing template handling (skip page?)
-    }
-
     const htmlPath = pageMeta._relativeUrl
     const outputPath = path.dirname(htmlPath)
 
@@ -435,9 +471,16 @@ async function generatePage(pageMeta) {
         })
     }
 
+    // add _content to page
+    pageMeta._content = buildData._content
+
+    Object.assign(pageMeta, buildData.collections)
+
+    console.log(pageMeta._filepath)
+
     await fs.writeFile(
         path.join(projectPaths.OUTPUT, htmlPath),
-        await compile(templatePath, pageMeta, projectPaths.PARTIALS),
+        await compile(pageMeta._templateFilepath, pageMeta, projectPaths.PARTIALS),
     )
 
     // TODO auto post should be project-level setting

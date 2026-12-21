@@ -1,0 +1,11 @@
+<div id="header">
+    <ul>
+        {{#each $navPages}}
+            <a href="{{ _relativeUrl }}">
+                {{#with (lookup _content [_pageName]) as |page|}}
+                    {{ page.title }}
+                {{/with}}
+            </a>
+        {{/each}}
+    </ul>
+</div>

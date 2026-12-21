@@ -43,7 +43,7 @@ export const PROJECT_CONFIG_OPTIONS = {
         ],
     },
     COLLECTIONS: {
-        name: "collections",
+        name: "rules",
         description:
             "sort/filter/group pages into collections that can be easily referenced",
     },

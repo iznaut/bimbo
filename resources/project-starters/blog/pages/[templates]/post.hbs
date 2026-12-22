@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+    {{> head
+        title=attributes.title
+    }}
+    <body>
+        <div id="container">
+            {{> navbar}}
+            <div id="content">
+                <h1>{{ attributes.title }}</h1>
+                {{#if attributes.date}}
+                    <h2>
+                        {{formatDate attributes.date "MM-DD-YYYY"}}
+                    </h2>
+                {{/if}}
+
+                {{{ body }}}
+                {{#if attributes.tags}}
+                    <h3>
+                        tags:
+                        {{#each attributes.tags}}
+                            {{ this }}
+                            {{#unless @last}},{{/unless}}
+                        {{/each}}
+                    </h3>
+                {{/if}}
+            </div>
+            {{#if attributes.comments}}
+                {{> bsky-comments}}
+            {{/if}}
+            <div id="nextprev">
+                {{#if _nextPage}}
+                    <a href="{{ _nextPage._relativeUrl }}">« next post</a>
+                    |
+                {{/if}}
+                <a href="/index.html">home</a>
+                {{#if _previousPage}}
+                    |
+                    <a href="{{ _previousPage._relativeUrl }}">previous post »</a>
+                {{/if}}
+            </div>
+            {{> footer}}
+        </div>
+    </body>
+</html>

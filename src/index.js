@@ -64,6 +64,7 @@ export async function createNewProject(destinationPath, starter) {
 
     const NEW_PROJECT = new Project(destinationPath)
 
+    // TODO bug: this erases all the helpful yaml comments
     await NEW_PROJECT.updateConfig({
         globals: {
             title: path.basename(destinationPath),

@@ -1,0 +1,5 @@
+type: list
+pages:
+    - index
+    - about
+    - archive

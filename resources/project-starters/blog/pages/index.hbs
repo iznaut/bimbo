@@ -1,15 +1,24 @@
-    <!DOCTYPE html>
-    <html>
-        {{> head}}
-        <body>
-            <div id="container">
-                {{> navbar}}
-                <div id="content">
-                    {{> body}}
-                    <h2>recent posts:</h2>
-                    {{> post-list}}
-                </div>
-                {{> footer}}
+<!DOCTYPE html>
+<html>
+    {{!-- passing in title value, because page has no attached content defining it --}}
+    {{!-- can define other properties too, like "description" --}}
+    {{> head
+        title="home"
+    }}
+    <body>
+        <div id="container">
+            {{> navbar}}
+            <div id="content">
+                <h1>home</h1>
+                {{ _content.welcome }}
+                <h2>recent posts:</h2>
+                {{> post-list}}
+                <h2>lists:</h2>
+                <pre style="font-size: 0.75em; text-wrap: wrap;">{{ toJSON _lists }}</pre>
+                <h2>content:</h2>
+                <pre style="font-size: 0.75em; text-wrap: wrap;">{{ toJSON _content }}</pre>
             </div>
-        </body>
-    </html>
+            {{> footer}}
+        </div>
+    </body>
+</html>

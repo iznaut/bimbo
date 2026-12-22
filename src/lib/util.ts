@@ -33,13 +33,48 @@ export function getPropertyByPath(
     return context
 }
 
-export async function clearDirectory(path: string) {
-    if (existsSync(path)) {
-        await fs.rm(path, {
+export async function clearDirectory(dir: string) {
+    if (existsSync(dir)) {
+        await fs.rm(dir, {
             recursive: true,
             force: true,
             maxRetries: 10, // sometimes files are temporarily locked
         })
     }
-    await fs.mkdir(path)
+    await fs.mkdir(dir)
+}
+
+export type BimboFile = {
+    fullPath: string
+    relativePath: string
+    filename: string
+    extension: string
+    basename: string
+    parentPath: string
+    content: string
+}
+
+export async function getFilesInDirectory(dir: string) {
+    const dirEntries = await fs.readdir(dir, {
+        recursive: true,
+        withFileTypes: true,
+    })
+    return await Promise.all(
+        dirEntries
+            .filter((d) => !d.isDirectory())
+            .map(async (dirEntry) => {
+                const fullPath = path.join(dirEntry.parentPath, dirEntry.name)
+                const filename = dirEntry.name
+                const extension = path.extname(dirEntry.name)
+                return {
+                    fullPath,
+                    relativePath: path.relative(dir, dirEntry.parentPath),
+                    filename,
+                    extension,
+                    basename: path.basename(filename, extension),
+                    parentPath: dirEntry.parentPath,
+                    content: await fs.readFile(fullPath, "utf-8"),
+                } as BimboFile
+            }),
+    )
 }

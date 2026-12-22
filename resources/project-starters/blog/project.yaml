@@ -9,27 +9,3 @@ globals: # global values are available from any TemplateFile
 
 defaults: # these are fallback values. more specific values will take priority
     title: cool untitled page
-
-rules:
-    - template: "[base].hbs"
-      content: "*"
-    - name: navPages
-      pages:
-          - index
-          - archive
-          - tags
-          - about
-    - name: posts
-      template: "[post].hbs"
-      content: "posts/*"
-      defaults:
-          title: cool untitled post
-          draft: true
-      sort:
-          - key: date
-            order: descending
-      rss: true
-    - name: tagged
-      group:
-          - collection: posts
-            key: tags

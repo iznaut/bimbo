@@ -19,7 +19,11 @@ import {
     submitQueuedPosts,
     // resolveHandle,
 } from "../bluesky/main.js"
-import { compile, getFrontMatterFromFile, renderMdToHtml } from "./templater.js"
+import {
+    compileWithTemplate,
+    getFrontMatterFromFile,
+    renderMdToHtml,
+} from "./templater.js"
 
 let server
 let watcher
@@ -63,6 +67,7 @@ export async function build(isPostDeploy = false) {
     // process all content files and store in buildData._content
     await Promise.all(
         contentFilepaths.map(async (filepath) => {
+            // TODO skip directories
             const absolutePath = path.join(projectPaths.CONTENT, filepath)
             const contentExt = path.extname(filepath)
             const contentName = path.basename(filepath, contentExt)
@@ -90,12 +95,9 @@ export async function build(isPostDeploy = false) {
                 // eslint-disable-next-line no-unused-vars
             } catch (e) {
                 logger.warn("failed to parse data from " + contentName) // TODO string
+                logger.error(e)
             }
         }),
-    )
-
-    await Promise.all(
-        buildData._pages.map(async (pageMeta) => await generatePage(pageMeta)),
     )
 
     activeProject.collections_meta.forEach((ruleset) => {
@@ -388,7 +390,7 @@ function getPageMeta(templateFilepath, contentFilepath = "") {
         // _subfolder: path.dirname(templateFilepath), // TODO review this stuff
         _relativeUrl: "/" + pageName + config.BUILT_PAGE_EXTENSION,
     }
-
+    logger.info(`page meta: ${pageName} ${pageMeta._relativeUrl}`)
     // TODO figure out default injection
     // const contentDefaults = _.omit(activeProject.defaults_meta, "subfolders")
     // const subfolderDefaults =
@@ -480,7 +482,11 @@ async function generatePage(pageMeta) {
 
     await fs.writeFile(
         path.join(projectPaths.OUTPUT, htmlPath),
-        await compile(pageMeta._templateFilepath, pageMeta, projectPaths.PARTIALS),
+        await compileWithTemplate(
+            pageMeta._templateFilepath,
+            pageMeta,
+            projectPaths.PARTIALS,
+        ),
     )
 
     // TODO auto post should be project-level setting

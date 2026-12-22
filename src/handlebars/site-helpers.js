@@ -32,4 +32,7 @@ export default {
 
         return ORDER == "ascending"
     },
+    toJSON: function (value) {
+        return JSON.stringify(value, null, 2)
+    },
 }

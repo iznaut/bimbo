@@ -8,9 +8,9 @@ import { imgSize } from "@mdit/plugin-img-size"
 import electronHelpers from "../handlebars/electron-helpers.js"
 import siteHelpers from "../handlebars/site-helpers.js"
 
-export async function getFrontMatterFromFile(filepath) {
+export async function getFrontMatter(markdownContent) {
     const fm = (await import("front-matter")).default
-    return fm(await fs.readFile(filepath, "utf-8"))
+    return fm(markdownContent)
 }
 
 export async function renderMdToHtml(mdBody) {
@@ -46,7 +46,7 @@ export function getHandlebarsPartialsFromPath(path) {
     return partials
 }
 
-export async function compile(
+export async function compileWithTemplate(
     templateFilepath,
     data,
     partialsPath,
@@ -79,10 +79,12 @@ export async function compile(
 }
 
 export async function renderFormToHtml(formName, rendererPath, data = {}) {
-    const frontMatter = await getFrontMatterFromFile(
+    const formMarkdown = await fs.readFile(
         pathJoin(rendererPath, "forms", `${formName}.md`),
+        "utf-8",
     )
-    const html = await compile(
+    const frontMatter = await getFrontMatter(formMarkdown)
+    const html = await compileWithTemplate(
         pathJoin(rendererPath, "forms", "base.hbs"),
         {
             ...frontMatter.attributes,

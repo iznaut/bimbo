@@ -2,11 +2,12 @@ import * as path from "node:path"
 import pkg from "../../package.json" with { type: "json" }
 
 const DEV_MODE = process.argv.includes("--dev")
+const CONFIG_EXTENSION = ".yaml"
 
 const exports = {
     APP_NAME: pkg.name,
     DEV_MODE,
-    CONFIG_EXTENSION: ".yaml",
+    CONFIG_EXTENSION,
     // CONTENT_EXTENSION: ".md",
     TEMPLATE_EXTENSION: ".hbs",
     BUILT_PAGE_EXTENSION: ".html",
@@ -31,18 +32,18 @@ const exports = {
         "project-starters",
     ),
     EDITOR_COMMAND: "codium",
-}
-
-exports.PROJECT_PATHS = {
-    ROOT: ".",
-    CONFIG_FILE: "project" + exports.CONFIG_EXTENSION, // TODO rename to PROJECT_FILE
-    SECRETS_FILE: "secrets" + exports.CONFIG_EXTENSION,
-    CONTENT: "content",
-    // DATA: "data",
-    TEMPLATES: "pages",
-    PARTIALS: "pages/[partials]",
-    STATIC: "static",
-    OUTPUT: "_site",
+    PROJECT_PATHS: {
+        ROOT: ".",
+        CONFIG_FILE: "project" + CONFIG_EXTENSION, // TODO rename to PROJECT_FILE
+        SECRETS_FILE: "secrets" + CONFIG_EXTENSION,
+        CONTENT: "content",
+        // DATA: "data",
+        PAGES: "pages",
+        TEMPLATES: "pages/[templates]",
+        PARTIALS: "pages/[partials]",
+        STATIC: "static",
+        OUTPUT: "_site",
+    },
 }
 
 exports.EXTRA_INIT_FILES = [

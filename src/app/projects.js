@@ -3,7 +3,7 @@ import { join as pathJoin } from "node:path"
 
 import config from "../config/index.js"
 import { activeProject, Project } from "../index.js"
-import { watch } from "../lib/site-generator.js"
+import { watch } from "../lib/watcher.ts"
 import { APP_SETTINGS, showMessageBox, showNotification } from "./electron.js"
 import strings from "../config/strings.js"
 import { setActiveProject } from "../index.js"

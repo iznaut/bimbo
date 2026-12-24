@@ -1,31 +1,31 @@
 <!DOCTYPE html>
 <html>
     {{> head
-        title=attributes.title
+        title=title
     }}
     <body>
         <div id="container">
             {{> navbar}}
             <div id="content">
-                <h1>{{ attributes.title }}</h1>
-                {{#if attributes.date}}
+                <h1>{{ title }}</h1>
+                {{#if date}}
                     <h2>
-                        {{formatDate attributes.date "MM-DD-YYYY"}}
+                        {{formatDate date "MM-DD-YYYY"}}
                     </h2>
                 {{/if}}
 
                 {{{ body }}}
-                {{#if attributes.tags}}
+                {{#if tags}}
                     <h3>
                         tags:
-                        {{#each attributes.tags}}
+                        {{#each tags}}
                             {{ this }}
                             {{#unless @last}},{{/unless}}
                         {{/each}}
                     </h3>
                 {{/if}}
             </div>
-            {{#if attributes.comments}}
+            {{#if comments}}
                 {{> bsky-comments}}
             {{/if}}
             <div id="nextprev">

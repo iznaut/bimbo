@@ -1,8 +1,8 @@
 <head>
-    <title>{{ title }} - {{ globals.title }}</title>
+    <title>{{ title }} - {{ _globals.title }}</title>
     <!-- link preview stuff -->
-    <meta property="og:title" content="{{ title }} - {{ globals.title }}" />
-    <meta property="og:description" content="{{useFirstValid description globals.description}}" />
+    <meta property="og:title" content="{{ title }} - {{ _globals.title }}" />
+    <meta property="og:description" content="{{useFirstValid description _globals.description}}" />
     <meta property="og:image" content="{{ headerImage }}" />
     <!-- This specifies the favicon (little icon on the browser tab) -->
     <link rel="icon" href="/static/images/favicon.ico" type="image/x-icon" />
@@ -14,6 +14,6 @@
     {{!-- TODO code theme --}}
     <link
         rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/{{ globals.codeTheme }}.min.css"
+        href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/{{ _globals.codeTheme }}.min.css"
     />
 </head>

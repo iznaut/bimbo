@@ -25,24 +25,20 @@ type Page = (
     outputPath: string
 }
 
-type Definition = {
-    type: "list"
-} & (
-    | {
-          content: string
-          template: string
-      }
-    | {
-          pages: string[]
-      }
-)
+type Factory = {
+    template: string
+    collection?: string
+    content?: string
+    defaults?: Record<string, any>
+    rss?: boolean
+}
 
 export async function processProjectPages(
     project: Project,
     siteData: SiteData,
 ) {
     const pages: Page[] = []
-    const lists: Record<string, any[]> = {}
+    const collections: Record<string, any[]> = {}
 
     const pageFiles = await getFilesInDirectory(project.paths.PAGES)
 
@@ -50,72 +46,47 @@ export async function processProjectPages(
         pageFiles.map(async (file) => {
             const fileContent = await fs.readFile(file.fullPath, "utf-8")
             if (file.extension === ".yaml") {
-                const definition = parseYaml(fileContent) as Definition
-                if (!definition.type) {
-                    logger.error(
-                        `config "${file.filename}" has no type (e.g. "list")`,
-                    )
+                const factory = parseYaml(fileContent) as Factory
+                if (!factory.template) {
+                    logger.error(`factory "${file.filename}" has no template`)
                     return
                 }
-                if (file.basename in lists) {
-                    logger.error(
-                        `list "${file.filename}" has multiple definitions`,
-                    )
-                    return
-                }
-                if ("content" in definition && "pages" in definition) {
-                    logger.error(
-                        `list "${file.filename} can't have both "pages" and "content"`,
-                    )
-                    return
-                }
-                if ("content" in definition) {
-                    const content = getPropertyByPath(
-                        siteData._content,
-                        definition.content,
-                    )
-                    const template = path.join(
-                        project.paths.TEMPLATES,
-                        definition.template,
-                    )
-                    const listItems: any[] = []
-                    for (const [name, data] of Object.entries(content)) {
-                        const listItem = {
-                            ...data,
-                            // TODO detect content type to determine if md rendering is needed
-                            body: await renderMdToHtml(data.body),
-                            _title: name,
-                            _relativeUrl: path.join(
-                                file.relativePath,
-                                name + config.BUILT_PAGE_EXTENSION,
-                            ),
-                        }
-                        listItems.push(listItem)
-                        pages.push({
-                            type: ".md",
-                            data: listItem,
-                            template,
-                            file,
-                            outputPath: path.join(
-                                project.paths.OUTPUT,
-                                listItem._relativeUrl,
-                            ),
-                        })
+                const contentPath = factory.content ?? file.relativePath
+                const content = getPropertyByPath(
+                    siteData._content,
+                    contentPath,
+                )
+                const template = path.join(
+                    project.paths.TEMPLATES,
+                    factory.template,
+                )
+                const collectionItems: any[] = []
+                for (const [name, data] of Object.entries(content)) {
+                    // TODO default data values, rss
+                    const collectionItem = {
+                        ...data,
+                        // TODO detect content type to determine if md rendering is needed
+                        body: await renderMdToHtml(data.body),
+                        _title: name,
+                        _relativeUrl: path.join(
+                            file.relativePath,
+                            name + config.BUILT_PAGE_EXTENSION,
+                        ),
                     }
-                    lists[file.basename] = listItems
-                    // TODO sorting, grouping, default page data values, rss
-                } else {
-                    lists[file.basename] = definition.pages.map(
-                        (pageName: string) => {
-                            return {
-                                _title: pageName,
-                                _relativeUrl: path.join(
-                                    file.relativePath,
-                                    pageName + config.BUILT_PAGE_EXTENSION,
-                                ),
-                            }
-                        },
-                    )
+                    collectionItems.push(collectionItem)
+                    pages.push({
+                        type: ".md",
+                        data: collectionItem,
+                        template,
+                        file,
+                        outputPath: path.join(
+                            project.paths.OUTPUT,
+                            collectionItem._relativeUrl,
+                        ),
+                    })
+                }
+                if (factory.collection) {
+                    collections[factory.collection] = collectionItems
                 }
             } else if (file.extension === ".md" || file.extension === ".hbs") {
                 const outputPath = path.join(
@@ -147,5 +118,5 @@ export async function processProjectPages(
         }),
     )
 
-    return { pages, lists }
+    return { pages, collections }
 }

@@ -3,7 +3,6 @@ import { existsSync } from "node:fs"
 import path from "node:path"
 
 import { activeProject, Project } from "../index.js" // TODO build() should accept a project argument
-import config from "../config/index.js"
 import strings from "../config/strings.js"
 import { getProjectContent } from "./content.ts"
 import { compileWithTemplate } from "./templater.js"
@@ -18,7 +17,7 @@ let building = false
 export type SiteData = {
     _content: Awaited<ReturnType<typeof getProjectContent>>
     _globals: Record<string, any>
-    _lists: Record<string, any[]>
+    _collections: Record<string, any[]>
 }
 
 export async function build(isPostDeploy = false) {
@@ -37,10 +36,11 @@ export async function build(isPostDeploy = false) {
     const data: SiteData = {
         _content: content,
         _globals: project.globals_meta,
-        _lists: {},
+        _collections: {},
     }
 
-    const { pages, lists } = await processProjectPages(project, data)
+    const { pages, collections } = await processProjectPages(project, data)
+    data._collections = collections
 
     // create output dirs
     const outputPaths: string[] = []
@@ -52,8 +52,6 @@ export async function build(isPostDeploy = false) {
         // could be more efficient by only creating deepest dirs
         await fs.mkdir(outputDir, { recursive: true })
     }
-
-    data._lists = lists
 
     const partialsPath = path.join(project.paths.PARTIALS)
     await Promise.all(
@@ -71,7 +69,7 @@ export async function build(isPostDeploy = false) {
     // copy static pages
     await fs.cp(
         project.paths.STATIC,
-        path.join(project.paths.OUTPUT, config.PROJECT_PATHS.STATIC),
+        path.join(project.paths.OUTPUT, "static"), // TODO don't hardcode "static"
         { recursive: true },
     )
 

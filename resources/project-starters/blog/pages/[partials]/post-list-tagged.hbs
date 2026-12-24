@@ -1,12 +1,10 @@
 <div id="taggedPostList">
-    {{#each $tagged}}
+    {{#each (list "posts" group="tags" sort="date")}}
         <h2>
             {{ @key }}
         </h2>
-        <ul>
-            {{#each this}}
-                {{> post-list-item}}
-            {{/each}}
-        </ul>
+        {{#each this}}
+            {{> post-list-item}}
+        {{/each}}
     {{/each}}
 </div>

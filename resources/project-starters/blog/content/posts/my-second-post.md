@@ -1,7 +1,6 @@
 ---
 title: my second post
 date: 2069-04-21
-draft: false
 tags: [cats, pets]
 # excludeFromRss: true          # uncomment this to exclude this post from the generated RSS feed
 ---

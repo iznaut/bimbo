@@ -16,6 +16,9 @@ export function setPropertyByPath(
             context[property] = {}
         }
         context = context[property]
+        if (context.constructor !== Object) {
+            throw "property is not an object"
+        }
     }
     context[lastProperty] = value
 }
@@ -28,6 +31,7 @@ export function getPropertyByPath(
     let context = object
     for (let i = 0; i < splitPath.length; i++) {
         const property = splitPath[i]
+        if (!(property in context)) throw "invalid property name"
         context = context[property]
     }
     return context

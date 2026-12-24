@@ -1,6 +1,6 @@
 <div id="postList">
     <ul>
-        {{#each _lists.posts}}
+        {{#each (list "posts" sort="date" order="descending" limit=limit)}}
             {{> post-list-item}}
         {{/each}}
     </ul>

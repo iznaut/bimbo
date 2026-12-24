@@ -6,6 +6,3 @@ globals: # global values are available from any TemplateFile
         name: cool person
         url: https://coolperson.com/ # {{globals.author.url}} == "https://coolperson.com/"
         email: contact@coolperson.com
-
-defaults: # these are fallback values. more specific values will take priority
-    title: cool untitled page

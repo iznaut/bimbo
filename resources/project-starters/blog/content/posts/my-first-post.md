@@ -1,7 +1,6 @@
 ---
 title: my first post
 date: 2069-04-20
-draft: false
 # excludeFromRss: true          # uncomment this to exclude this post from the generated RSS feed
 ---
 

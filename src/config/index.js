@@ -41,7 +41,7 @@ const exports = {
         PAGES: "pages",
         TEMPLATES: "pages/[templates]",
         PARTIALS: "pages/[partials]",
-        STATIC: "static",
+        STATIC: "pages/static",
         OUTPUT: "_site",
     },
 }

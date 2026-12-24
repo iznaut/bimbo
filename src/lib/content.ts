@@ -15,7 +15,7 @@ async function parseFileContent(file: BimboFile) {
             const noAttributes = Object.keys(attributes).length === 0
             // return body directly if there are no attributes
             if (noAttributes) return body
-            return { body, attributes }
+            return { body, ...attributes }
         case ".json":
             return JSON.parse(file.content)
         case ".yaml":

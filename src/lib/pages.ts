@@ -38,7 +38,7 @@ export async function processProjectPages(
     siteData: SiteData,
 ) {
     const pages: Page[] = []
-    const collections: Record<string, any[]> = {}
+    const collections: SiteData["_collections"] = {}
 
     const pageFiles = await getFilesInDirectory(project.paths.PAGES)
 

@@ -1,6 +1,6 @@
 {
     "name": "bimbo",
-    "description": "static site generator for dumb girls",
+    "description": "a website building tool for dumb girls",
     "author": "izzy kestrel",
     "license": "MIT",
     "version": "0.12.0-beta",
@@ -12,7 +12,7 @@
         "dev": "npx electronmon . --dev --trace-warnings"
     },
     "dependencies": {
-        "@atproto/api": "^0.14.20",
+        "@atproto/api": "^0.25.0",
         "@indiefellas/nekoweb-api": "^2.2.0",
         "@mdit/plugin-attrs": "^0.16.7",
         "@mdit/plugin-img-size": "^0.23.2",
@@ -23,7 +23,6 @@
         "chokidar": "^5.0.0",
         "compare-versions": "^6.1.1",
         "electron-conf": "^1.3.0",
-        "electron-prompt": "^1.7.0",
         "electron-store": "^11.0.2",
         "feather-icons": "^4.29.2",
         "feed": "^4.2.2",
@@ -34,7 +33,6 @@
         "markdown-it-footnote": "^4.0.0",
         "markdown-it-highlightjs": "^4.2.0",
         "moment": "^2.30.1",
-        "promise-all-properties": "^6.0.0",
         "reading-time-estimator": "^2.9.0",
         "ssh2-sftp-client": "^12.1.1",
         "tiny-json-http": "^7.5.1",
@@ -46,9 +44,13 @@
     },
     "devDependencies": {
         "@electron/packager": "^18.4.4",
+        "@eslint/js": "^10.0.1",
         "@poliklot/prettier-plugin-handlebars": "^0.3.2",
-        "electron": "^39.2.7",
+        "@types/lodash": "^4.17.28",
+        "electron": "^40.10.6",
         "electronmon": "^2.0.4",
+        "eslint": "^10.9.0",
+        "globals": "^17.11.0",
         "prettier": "^3.9.6",
         "vitest": "^4.1.10"
     },

@@ -1,28 +1,12 @@
-import * as fs from "node:fs"
+import * as fs from "node:fs/promises"
+import { existsSync } from "node:fs"
 import * as path from "node:path"
-import _ from "lodash"
-import winston from "winston"
-import { parse as yamlParse, stringify as yamlStringify } from "yaml"
 
 import config from "./config/index.js"
-import { watch } from "./site-generator.js"
-import strings from "./config/strings.js"
-import { PROJECT_CONFIG_OPTIONS } from "./front-matter.js"
+import { PROJECT_CONFIG_OPTIONS } from "./lib/front-matter.js"
+import { ProjectFile } from "./lib/project-file.ts"
 
-import { fileURLToPath } from "url"
-
-global.logger = winston.createLogger({
-    level: "info",
-    format: winston.format.json(),
-    transports: [
-        new winston.transports.Console({
-            format: winston.format.combine(
-                winston.format.simple(),
-                winston.format.colorize({ all: true }),
-            ),
-        }),
-    ],
-})
+// TODO delete this file, it's not an entry point. move this stuff to other files
 
 export let activeProject = null
 
@@ -31,14 +15,15 @@ export const setActiveProject = function (project) {
     activeProject = project
 }
 
-export function getProjectStarters() {
+export async function getProjectStarters() {
     const projectStartersPaths = {}
-    fs.readdirSync(config.PROJECT_STARTERS_PATH, {
+    const starterDirs = await fs.readdir(config.PROJECT_STARTERS_PATH, {
         withFileTypes: true,
-    }).forEach((dirent) => {
+    })
+    starterDirs.forEach((dirent) => {
         if (dirent.isDirectory()) {
             projectStartersPaths[dirent.name] = path.join(
-                dirent.path,
+                dirent.parentPath,
                 dirent.name,
             )
         }
@@ -46,35 +31,41 @@ export function getProjectStarters() {
     return projectStartersPaths
 }
 
-export const createNewProject = function (destinationPath, starter) {
+export async function createNewProject(destinationPath, starter) {
     const starterPath = path.join(config.PROJECT_STARTERS_PATH, starter)
-    if (!fs.existsSync(starterPath)) {
+    if (!existsSync(starterPath)) {
         logger.error(`path not found for starter "${starter}"`)
         return
     }
-    fs.cpSync(starterPath, destinationPath, {
+    await fs.cp(starterPath, destinationPath, {
         recursive: true,
     })
 
-    _.each(config.EXTRA_INIT_FILES, (data) => {
-        const SUBPATH = path.dirname(data.filePath)
+    await Promise.all(
+        config.EXTRA_INIT_FILES.map(async (data) => {
+            const subpath = path.dirname(data.filePath)
 
-        if (data.json) {
-            data.text = JSON.stringify(data.json, null, true)
-        }
+            if (data.json) {
+                data.text = JSON.stringify(data.json, null, true)
+            }
 
-        if (SUBPATH) {
-            fs.mkdirSync(path.join(destinationPath, SUBPATH), {
-                recursive: true,
-            })
-        }
+            if (subpath) {
+                await fs.mkdir(path.join(destinationPath, subpath), {
+                    recursive: true,
+                })
+            }
 
-        fs.writeFileSync(path.join(destinationPath, data.filePath), data.text)
-    })
+            await fs.writeFile(
+                path.join(destinationPath, data.filePath),
+                data.text,
+            )
+        }),
+    )
 
     const NEW_PROJECT = new Project(destinationPath)
 
-    NEW_PROJECT.updateConfig({
+    // TODO bug: this erases all the helpful yaml comments
+    await NEW_PROJECT.updateConfig({
         globals: {
             title: path.basename(destinationPath),
         },
@@ -83,29 +74,36 @@ export const createNewProject = function (destinationPath, starter) {
 
 export class Project {
     paths
+    #configFile
+    #secretsFile
 
     constructor(rootPath) {
-        this.paths = _.mapValues(config.PROJECT_PATHS, (relativePath) =>
-            path.join(rootPath, relativePath),
+        this.paths = Object.fromEntries(
+            Object.entries(config.PROJECT_PATHS).map(
+                ([pathKey, relativePath]) => [
+                    pathKey,
+                    path.join(rootPath, relativePath),
+                ],
+            ),
         )
-
-        if (!fs.existsSync(this.paths.CONFIG_FILE)) {
-            return Error(`${this.paths.CONFIG_FILE} does not exist`)
-        }
+        // will throw if file not found
+        this.#configFile = new ProjectFile(this.paths.CONFIG_FILE, true)
+        // will return empty object if file not found
+        this.#secretsFile = new ProjectFile(this.paths.SECRETS_FILE)
     }
 
     get config() {
-        return readConfigFile(this.paths.CONFIG_FILE)
+        return this.#configFile.data
     }
-    updateConfig(data) {
-        updateConfigFile(this.paths.CONFIG_FILE, data)
+    async updateConfig(data) {
+        await this.#configFile.updateData(data)
     }
 
     get secrets() {
-        return readConfigFile(this.paths.SECRETS_FILE)
+        return this.#secretsFile.data
     }
-    updateSecrets(data) {
-        updateConfigFile(this.paths.SECRETS_FILE, data)
+    async updateSecrets(data) {
+        await this.#secretsFile.updateData(data)
     }
 
     get globals_meta() {
@@ -124,22 +122,4 @@ export class Project {
     get title() {
         return this.globals_meta.title || "untitled project"
     }
-}
-
-function readConfigFile(filepath) {
-    return fs.existsSync(filepath) ? parseYamlFile(filepath) : {}
-}
-
-export function updateConfigFile(filepath, newData = {}) {
-    let configData = fs.existsSync(filepath) ? parseYamlFile(filepath) : {}
-
-    fs.writeFileSync(filepath, yamlStringify(_.merge(configData, newData)))
-
-    const UPDATED_KEYS = Object.keys(newData)
-    logger.info(strings.logMsg.userConfigSaved(filepath, UPDATED_KEYS))
-    return UPDATED_KEYS
-}
-
-export function parseYamlFile(filepath) {
-    return yamlParse(fs.readFileSync(filepath, "utf-8"))
 }

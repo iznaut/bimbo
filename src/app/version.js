@@ -1,11 +1,10 @@
-import { app } from "electron"
 import { compareVersions } from "compare-versions"
 import { showNotification } from "./electron.js"
 import config from "../config/index.js"
+import urls from "../config/urls.js"
 import strings from "../config/strings.js"
 
 import pkg from "../../package.json" with { type: "json" }
-
 
 // TODO clean up version/update stuff
 
@@ -30,6 +29,7 @@ export async function getLatestVersion() {
         latestVersion = "99.99.99-dev"
     } else {
         try {
+            const tiny = (await import("tiny-json-http")).default
             const packageJson = await tiny.get({ url: urls.githubPackage })
             latestVersion = JSON.parse(packageJson.body).version
         } catch (e) {
@@ -48,11 +48,14 @@ export async function getLatestVersion() {
     return latestVersion
 }
 
-export async function checkVersion() {
+export async function checkVersion(onUpdateAvailable) {
     await getLatestVersion()
     if (!_versionIsCurrent) {
         logger.warn(strings.update.available(latestVersion))
         notifyUpdateAvailability()
+        if (onUpdateAvailable) {
+            onUpdateAvailable()
+        }
     }
 }
 

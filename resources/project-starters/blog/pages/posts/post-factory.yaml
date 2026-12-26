@@ -1,0 +1,5 @@
+collection: posts
+template: post.hbs
+rss: true
+defaults:
+    title: cool untitled post

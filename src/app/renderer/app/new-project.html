@@ -3,6 +3,10 @@
     <head>
         <link rel="stylesheet" href="../bulma.css" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'self'; style-src 'unsafe-inline' 'self'; script-src 'unsafe-inline' 'self'"
+        />
     </head>
     <body>
         <section class="section">
@@ -43,7 +47,7 @@
                             </div>
                         </div>
                         <div class="field">
-                            <div class="field is-grouped">
+                            <div class="field has-addons">
                                 <div class="control">
                                     <input
                                         id="projectRoot"
@@ -71,15 +75,16 @@
                         <div class="field is-grouped">
                             <div class="control">
                                 <button class="button is-link" type="submit">
-                                    Create
+                                    create
                                 </button>
                             </div>
                             <div class="control">
                                 <button
                                     class="button is-link is-light"
                                     type="button"
+                                    onclick="window.close()"
                                 >
-                                    Cancel
+                                    cancel
                                 </button>
                             </div>
                         </div>
@@ -87,7 +92,8 @@
                 </div>
             </div>
         </section>
-        <script src="../formHandler.js"></script>
-        <script src="../newProject.js"></script>
+        <script src="../common.js"></script>
+        <script src="../form-handler.js"></script>
+        <script src="../new-project.js"></script>
     </body>
 </html>

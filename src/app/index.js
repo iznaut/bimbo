@@ -1,58 +1,47 @@
-import * as fs from "node:fs"
 import * as path from "node:path"
-import { exec } from "node:child_process"
 import { platform } from "node:os"
 
-import _ from "lodash"
-import prompt from "electron-prompt"
 import winston from "winston"
-import { BugSplatNode as BugSplat } from "bugsplat-node"
-import tiny from "tiny-json-http"
+import { app, globalShortcut, ipcMain, Menu } from "electron"
 
 import {
-    APP_PATH,
-    USER_DATA_PATH,
     APP_SETTINGS,
     openExternalUrl,
     showMessageBox,
-    showNotification,
-    showPrompt,
-    showFilePicker,
-    createTray,
     LOG_PATH,
 } from "./electron.js"
-import { renderFormInWindow, openPageInWindow } from "./window.js"
 import config from "../config/index.js"
 import projects from "./projects.js"
-import { deploy, presets, IS_PLUS_MODE, getNeocitiesApiKey } from "../deploy.js"
+import { deploy, getNeocitiesApiKey } from "../lib/deploy.js"
 import strings from "../config/strings.js"
 import urls from "../config/urls.js"
-import { build } from "../site-generator.js"
+import { build } from "../lib/site-generator.ts"
+// import { resolveHandle as resolveBlueskyHandle } from "../bluesky/main.js"
+import { createNewProject, activeProject } from "../index.js"
+import { checkVersion, CURRENT_VERSION } from "./version.js"
 import {
-    app,
-    globalShortcut,
-    crashReporter,
-    ipcMain,
-    clipboard,
-    dialog,
-    shell,
-    Menu,
-} from "electron"
-import { resolveHandle as resolveBlueskyHandle } from "../bluesky/main.js"
-import {
-    createNewProject,
-    activeProject,
-    setActiveProject,
-    getProjectStarters,
-} from "../index.js"
-import { checkVersion, CURRENT_VERSION, versionIsCurrent } from "./version.js"
+    initializeTray,
+    rebuildTray,
+    showUpdateNoticeInTray,
+} from "./tray/index.js"
+import { configureCrashReporting } from "./bugsplat.js"
 
-let bugsplat = null
-
-let tray = null
-let trayMenu = null
+global.logger = winston.createLogger({
+    level: "info",
+    format: winston.format.json(),
+    transports: [
+        new winston.transports.Console({
+            format: winston.format.combine(
+                winston.format.simple(),
+                winston.format.colorize({ all: true }),
+            ),
+        }),
+    ],
+})
 
 configureCrashReporting()
+
+Menu.setApplicationMenu(null) // prevent electron's default menu
 
 app.whenReady().then(() => {
     logger.add(
@@ -71,18 +60,9 @@ app.whenReady().then(() => {
         app.dock.hide()
     }
 
-    projects.cleanup()
+    projects.initialize()
 
-    tray = createTray()
-    tray.on("click", (event) => {
-        // TODO rework tray updates so that we don't to do this on click, because it doesn't work on windows right-click
-        updateTrayMenu(event.shiftKey || config.DEV_MODE)
-        // allow opening context menu with left click on windows
-        if (platform() === "win32") {
-            tray.popUpContextMenu()
-        }
-    })
-    tray.setIgnoreDoubleClickEvents(true)
+    initializeTray()
 
     globalShortcut.register("CommandOrControl+Alt+R", clearConfig)
 
@@ -93,424 +73,18 @@ app.whenReady().then(() => {
         openExternalUrl(urls.tutorial)
     }
 
-    updateTrayTitle()
-    updateTrayMenu()
-
-    checkVersion()
+    checkVersion(showUpdateNoticeInTray)
 
     logger.info(strings.logMsg.ready)
 })
 
-app.on("web-contents-created", (event, contents) => {
-    // prevents navigation within BrowserWindow
-    contents.on("will-navigate", (event, navigationUrl) => {
-        event.preventDefault()
-        openExternalUrl(navigationUrl)
-    })
-    // prevents new BrowserWindow opening
-    contents.setWindowOpenHandler(({ url }) => {
-        openExternalUrl(url)
-        return { action: "deny" }
-    })
-})
-
-function updateTrayMenu(isDebugMode = config.DEV_MODE) {
-    const isProjectLoaded = !!activeProject
-    const loadedProjectMeta = isProjectLoaded ? activeProject.config : {}
-    const loadedProjectRoot = isProjectLoaded ? activeProject.paths.ROOT : ""
-
-    const DEPLOY_META = isProjectLoaded && activeProject.secrets?.deployment
-    const BSKY_META =
-        isProjectLoaded && activeProject.secrets?.integrations?.bluesky
-    const bskyAutoPostEnabled = APP_SETTINGS.get("settings.bskyAutoPost")
-
-    trayMenu = Menu.buildFromTemplate([
-        {
-            label: strings.app.titleWithVersion(CURRENT_VERSION),
-            enabled: false,
-        },
-        {
-            label: strings.menu.updateAvailable,
-            visible: !versionIsCurrent(),
-            click: () => openExternalUrl(urls.itch),
-        },
-        { type: "separator" },
-        {
-            id: "title",
-            label: isProjectLoaded
-                ? activeProject.title
-                : strings.projects.notLoaded,
-            type: "submenu",
-            submenu: getProjectsSubmenu(),
-        },
-        {
-            label: strings.menu.openPreview,
-            enabled: isProjectLoaded,
-            click: () => openExternalUrl(urls.localPreview),
-        },
-        { type: "separator" },
-        {
-            label: strings.menu.openEditor,
-            enabled: isProjectLoaded,
-            click: () => {
-                logger.info(strings.logMsg.tryEditor(config.EDITOR_COMMAND))
-
-                exec(
-                    `${config.EDITOR_COMMAND} "${loadedProjectRoot}"`,
-                    (error, stdout, stderr) => {
-                        if (error) {
-                            logger.error(error)
-                            showMessageBox(strings.popups.codiumError)
-                        }
-                        if (stdout) {
-                            logger.info(stdout)
-                        }
-                        if (stderr) {
-                            logger.error(stderr)
-                        }
-                    },
-                )
-            },
-        },
-        {
-            label: strings.menu.openFolder,
-            enabled: isProjectLoaded,
-            click: () => shell.openPath(loadedProjectRoot),
-        },
-        { type: "separator" },
-        {
-            id: "deploy",
-            label: strings.menu.deploy(DEPLOY_META?.provider),
-            visible: !!DEPLOY_META && Object.keys(presets).length > 0,
-            click: () => {
-                // TODO project-level setting to turn off confirmation prompt?
-                const CLICKED_ID = showPrompt(
-                    strings.popups.confirmDeployment.message(
-                        activeProject.title,
-                        DEPLOY_META.provider,
-                    ),
-                    "warning",
-                )
-
-                if (CLICKED_ID == 0) {
-                    // TODO prompt for password if necessary
-                    deploy()
-                } else {
-                    logger.info(strings.deployment.finish.cancel)
-                }
-            },
-        },
-        {
-            label: strings.menu.configDeployment,
-            type: "submenu",
-            enabled: Object.keys(presets).length > 0 && isProjectLoaded,
-            visible: !DEPLOY_META,
-            submenu: Menu.buildFromTemplate(
-                Object.keys(presets).map((key) => {
-                    return {
-                        label: key,
-                        click: () => renderFormInWindow(key),
-                    }
-                }),
-            ),
-        },
-        {
-            label: bskyAutoPostEnabled
-                ? strings.menu.bskyAutoPost.enabled(BSKY_META?.handle)
-                : strings.menu.bskyAutoPost.disabled,
-            visible: !!BSKY_META && IS_PLUS_MODE,
-            click: () =>
-                APP_SETTINGS.set(
-                    "settings.bskyAutoPost",
-                    !APP_SETTINGS.get("settings.bskyAutoPost"),
-                ),
-        },
-        {
-            label: strings.menu.configBsky,
-            enabled: IS_PLUS_MODE && isProjectLoaded,
-            visible: !BSKY_META,
-            click: () => showHtmlForm("bluesky"),
-        },
-        {
-            label: strings.menu.upgrade,
-            visible: Object.keys(presets).length == 0,
-            click: () => openExternalUrl(urls.itch),
-        },
-        { type: "separator" },
-        {
-            label: strings.menu.settings.title,
-            type: "submenu",
-            submenu: getSettingsMenu(),
-        },
-        {
-            label: strings.menu.support.title,
-            type: "submenu",
-            submenu: Menu.buildFromTemplate([
-                {
-                    label: strings.menu.support.checkForUpdates,
-                    click: () => checkVersion(),
-                },
-                {
-                    label: strings.menu.support.openDiscord,
-                    click: () => openExternalUrl(urls.discord),
-                },
-                {
-                    label: strings.menu.support.sendEmail,
-                    click: () => {
-                        if (bugsplat) {
-                            bugsplat.post(new Error("user prompted email"))
-                        }
-                        openExternalUrl(urls.supportMailto)
-                    },
-                },
-            ]),
-        },
-        {
-            label: strings.menu.debug.title,
-            visible: isDebugMode,
-            type: "submenu",
-            submenu: Menu.buildFromTemplate([
-                {
-                    label: strings.menu.debug.copyLog,
-                    click: () => {
-                        const LOG_CONTENTS = fs.readFileSync(LOG_PATH, "utf-8")
-                        clipboard.writeText(LOG_CONTENTS)
-                    },
-                },
-                {
-                    label: strings.menu.debug.openUserData,
-                    click: () => shell.openPath(USER_DATA_PATH),
-                },
-                {
-                    label: strings.menu.debug.deleteSecrets,
-                    click: () => {
-                        const CLICKED_ID = showPrompt(
-                            strings.popups.confirmDeleteSecrets.message,
-                            "warning",
-                            [
-                                strings.popups.confirmDeleteSecrets.confirm,
-                                strings.popups.confirmDeleteSecrets.cancel,
-                            ],
-                        )
-                        if (CLICKED_ID == 0) {
-                            fs.rmSync(activeProject.paths.SECRETS_FILE)
-                        }
-                    },
-                },
-                {
-                    label: strings.menu.debug.clearConfig,
-                    click: clearConfig,
-                },
-            ]),
-        },
-        {
-            label: strings.menu.exit,
-            role: "quit",
-        },
-    ])
-
-    tray.setContextMenu(trayMenu)
-}
-
-function updateTrayTitle() {
-    let displayTitle = strings.projects.notLoaded
-
-    if (activeProject) {
-        displayTitle = activeProject.title
-    }
-
-    tray.setToolTip(displayTitle)
-    tray.setTitle(
-        APP_SETTINGS.get("settings.showProjectTitleInMenubar")
-            ? displayTitle
-            : "",
-    )
-}
-
-function configureCrashReporting() {
-    const javaScriptErrorHandler = async (error) => {
-        await bugsplat.post(error)
-        app.quit()
-    }
-
-    bugsplat = APP_SETTINGS.get("settings.submitCrashLogs")
-        ? new BugSplat("me-iznaut-com", "bimbo", CURRENT_VERSION)
-        : null
-
-    if (bugsplat && !config.DEV_MODE) {
-        bugsplat.setDefaultAdditionalFilePaths([LOG_PATH])
-
-        crashReporter.start({
-            submitURL: urls.bugsplat,
-            ignoreSystemCrashHandler: true,
-            uploadToServer: true,
-            rateLimit: false,
-            globalExtra: {
-                product: "bimbo",
-                version: CURRENT_VERSION,
-                key: "en-US",
-            },
-        })
-
-        process.on("unhandledRejection", javaScriptErrorHandler)
-        process.on("uncaughtException", javaScriptErrorHandler)
-    } else {
-        process.removeListener("unhandledRejection", javaScriptErrorHandler)
-        process.removeListener("uncaughtException", javaScriptErrorHandler)
-    }
-}
-
-function clearConfig() {
+export function clearConfig() {
     logger.info(strings.logMsg.configClearTry)
     APP_SETTINGS.clear()
     projects.activeIndex = -1
-    tray.setToolTip(strings.projects.notLoaded)
-    tray.setTitle(strings.projects.notLoaded)
+    rebuildTray()
     showMessageBox(strings.app.configClear)
     logger.info(strings.logMsg.configClearSuccess)
-}
-
-function getSettingsMenu() {
-    const callbacks = {
-        showProjectTitleInMenubar: updateTrayTitle,
-        submitCrashLogs: () => {
-            if (APP_SETTINGS.get("settings.submitCrashLogs")) {
-                let clickedId = showPrompt(
-                    strings.popups.disableCrashReporting.message,
-                    "warning",
-                    [
-                        strings.popups.disableCrashReporting.confirm,
-                        strings.popups.disableCrashReporting.cancel,
-                    ],
-                )
-
-                if (clickedId == 0) {
-                    APP_SETTINGS.set("settings.submitCrashLogs", false)
-                    configureCrashReporting()
-                }
-            } else {
-                APP_SETTINGS.set("settings.submitCrashLogs", true)
-                configureCrashReporting()
-            }
-        },
-    }
-
-    const requireConfirmation = ["submitCrashLogs"]
-    const hidden = ["showAssistant", "bskyAutoPost"]
-
-    let items = _.map(APP_SETTINGS.defaultValues.settings, (v, k) => {
-        if (hidden.includes(k)) {
-            return
-        }
-
-        return {
-            label: strings.menu.settings[k],
-            type: "checkbox",
-            checked: APP_SETTINGS.get(`settings.${k}`),
-            click: () => {
-                if (!requireConfirmation.includes(k)) {
-                    APP_SETTINGS.set(
-                        `settings.${k}`,
-                        !APP_SETTINGS.get(`settings.${k}`),
-                    )
-                }
-
-                if (k in callbacks) {
-                    callbacks[k]()
-                }
-            },
-        }
-    })
-
-    items = _.without(items, undefined)
-
-    return Menu.buildFromTemplate(items)
-}
-
-function getProjectsSubmenu() {
-    const PROJECT_MENU_ITEM = (projectPath, index) => {
-        const PROJECT = projects.getFromPath(projectPath)
-        const RELATIVE_PATH = path.relative(APP_PATH, PROJECT.paths.ROOT)
-        const IS_STARTER =
-            !RELATIVE_PATH.startsWith("..") && !path.isAbsolute(RELATIVE_PATH)
-        const PROJECT_TITLE = `${IS_STARTER ? "📝 " : ""}${PROJECT.title}`
-
-        return {
-            label: PROJECT_TITLE,
-            type: "radio",
-            checked: index == projects.activeIndex,
-            click: () => {
-                projects.activeIndex = index
-
-                // TODO dedupe
-                let displayTitle = APP_SETTINGS.get(
-                    "settings.showProjectTitleInMenubar",
-                )
-                    ? PROJECT_TITLE
-                    : ""
-                tray.setToolTip(displayTitle)
-                tray.setTitle(displayTitle)
-            },
-        }
-    }
-
-    let menuTemplate = [
-        ...projects.list.map(PROJECT_MENU_ITEM),
-        { type: "separator" },
-        {
-            label: strings.menu.projects.create,
-            click: async function () {
-                const browserWindow = await openPageInWindow("new-project")
-                // Send list of starters to form
-                browserWindow.webContents.send(
-                    "starters-list",
-                    Object.keys(getProjectStarters()),
-                )
-                ipcMain.handle("pick-directory", () =>
-                    handlePickDirectory(browserWindow),
-                )
-                browserWindow.on("closed", () =>
-                    ipcMain.removeHandler("pick-directory"),
-                )
-            },
-        },
-        {
-            label: strings.menu.projects.import,
-            click: () => {
-                let pickedPaths = showFilePicker({
-                    filters: [
-                        { name: strings.app.projectFile, extensions: ["yaml"] },
-                    ],
-                    properties: ["openFile"],
-                })
-
-                if (!pickedPaths) {
-                    return
-                }
-
-                projects.add(path.dirname(pickedPaths[0]))
-                projects.activeIndex = projects.list.length - 1
-            },
-        },
-    ]
-
-    // if (isDev()) {
-    //     menuTemplate.unshift(PROJECT_STARTERS.map(PROJECT_MENU_ITEM)) // no index?
-    // }
-
-    return Menu.buildFromTemplate(menuTemplate)
-}
-
-async function handlePickDirectory(attachToWindow) {
-    const { canceled, filePaths } = await dialog.showOpenDialog(
-        attachToWindow,
-        {
-            properties: ["openDirectory"],
-        },
-    )
-    if (!canceled) {
-        return filePaths[0]
-    }
 }
 
 ipcMain.on("form", async function (event, formData) {
@@ -532,90 +106,86 @@ ipcMain.on("form", async function (event, formData) {
     }
 })
 
-function handleNewProjectForm(formData) {
+async function handleNewProjectForm(formData) {
     // TODO validate project title as valid folder name
     const destinationPath = path.join(formData.projectRoot, formData.title)
 
     // TODO throw error if fails
-    createNewProject(destinationPath, formData.starter)
+    await createNewProject(destinationPath, formData.starter)
 
     projects.activeIndex = projects.add(destinationPath)
 
-    // TODO bug: tray title and project list not being updated
-
-    updateTrayTitle()
+    rebuildTray()
 }
 
 async function handleDeployForm(formData) {
-    let newSecrets = {}
+    const newSecrets = {} // saved to secrets.yaml
+    const ephemeral = {} // not saved, but required for deploy
 
     switch (formData.id) {
         case "nekoweb":
-            newSecrets = {
-                deployment: {
-                    provider: formData.id,
-                    domain: formData.domain,
-                    apiKey: formData.apiKey,
-                },
+            newSecrets.deployment = {
+                provider: formData.id,
+                domain: formData.domain,
+                apiKey: formData.apiKey,
             }
             break
-        case "neocities":
-            const API_KEY = await getNeocitiesApiKey(
+        case "neocities": {
+            // TODO support api key provided by user instead of user/pass
+            const apiKey = await getNeocitiesApiKey(
                 formData.username,
                 formData.password,
-            ) // TODO no css?
-
-            if (!API_KEY) {
+            )
+            if (!apiKey) {
                 showMessageBox(strings.popups.deployFail(formData.id), "error")
+                break
             }
-
-            newSecrets = {
-                deployment: {
-                    provider: formData.id,
-                    apiKey: API_KEY,
-                },
+            newSecrets.deployment = {
+                provider: formData.id,
+                apiKey: apiKey,
             }
             break
+        }
         case "other":
-            newSecrets = {
-                deployment: {
-                    provider: formData.id,
-                    host: formData.host,
-                    port: formData.port,
-                    siteRoot: formData.siteRoot,
-                    username: formData.username,
-                    password: formData.password, // TODO never save passwords
-                    // TODO keypath
-                },
+            newSecrets.deployment = {
+                provider: formData.id,
+                name: formData.name,
+                host: formData.host,
+                port: formData.port,
+                siteRoot: formData.siteRoot,
+                username: formData.username,
+                // TODO keypath
             }
+            ephemeral.password = formData.password
             break
-        case "bluesky":
-            newSecrets = {
-                integrations: {
-                    bluesky: {
-                        handle: formData.handle, // TODO do we need this? will it break if changed?
-                        userId: await resolveBlueskyHandle(formData.handle),
-                        appPassword: formData.appPassword,
-                    },
-                },
-            }
+        case "other-password":
+            ephemeral.password = formData.password
             break
+        // TODO move this somewhere else
+        // case "bluesky":
+        //     newSecrets.integrations = {
+        //         bluesky: {
+        //             handle: formData.handle, // TODO do we need this? will it break if changed?
+        //             userId: await resolveBlueskyHandle(formData.handle),
+        //             appPassword: formData.appPassword,
+        //             // TODO check that password matches expected "xxxx-xxxx-xxxx-xxxx" format for app passwords
+        //         },
+        //     }
+        //     break
         default:
             break
     }
 
-    activeProject.updateSecrets(newSecrets)
+    await activeProject.updateSecrets(newSecrets)
 
-    if (newSecrets.deployment) {
-        // TODO oh god test this before shipping
-        await build() // .then?
+    // TODO oh god test this before shipping
+    await build() // .then?
 
-        // await setTimeout(1000) // HACK to get around build not finishing in time for deploy
+    // await setTimeout(1000) // HACK to get around build not finishing in time for deploy
 
-        try {
-            deploy()
-        } catch (err) {
-            logger.error(err)
-        }
+    try {
+        await deploy(ephemeral)
+    } catch (err) {
+        logger.error(err)
     }
 }

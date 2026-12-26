@@ -1,4 +1,5 @@
 import _ from "lodash"
+import path from "node:path"
 
 class FrontMatterKey {
     name
@@ -42,7 +43,7 @@ export const PROJECT_CONFIG_OPTIONS = {
         ],
     },
     COLLECTIONS: {
-        name: "collections",
+        name: "rules",
         description:
             "sort/filter/group pages into collections that can be easily referenced",
     },
@@ -65,7 +66,7 @@ export const FRONT_MATTER_KEYS = {
         false,
         (v) => typeof v === Boolean,
     ],
-    url: ["", null, (v) => !!new URL(value)], // TODO
+    url: ["", null, (value) => !!new URL(value)], // TODO
     date: [
         "date values can be optionally validated - for example, if you set `format: YYYY-MM-DD`",
     ],

@@ -2,7 +2,7 @@ import { expect, test } from "vitest"
 import { Project, activeProject, setActiveProject } from "../src/index.js"
 import config from "../src/config/index.js"
 import { join as pathJoin } from "node:path"
-import { app } from "electron"
+// import { app } from "electron"
 
 test("can set active project", () => {
     expect(activeProject).toBe(null)

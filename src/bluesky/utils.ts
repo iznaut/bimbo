@@ -1,7 +1,7 @@
 // source: https://kulpinski.dev/posts/embed-card-links-on-bluesky/
 
-import { AtpAgent, RichText } from "@atproto/api"
-// import projects from "../../index.js" // TODO
+import type { AtpAgent } from "@atproto/api"
+import { activeProject } from "../index.js"
 
 type Metadata = {
     title: string
@@ -80,11 +80,13 @@ const createBlueskyEmbedCard = async (
  * @returns The Bluesky agent
  */
 const getBlueskyAgent = async () => {
+    const { AtpAgent } = await import("@atproto/api")
     const agent = new AtpAgent({
-        service: "https://bsky.social",
+        service: "https://bsky.social", // TODO support other services (e.g. northsky.social)
     })
 
-    const creds = projects.active.getSecrets().integrations.bluesky
+    // @ts-expect-error - activeProject has no defined type yet
+    const creds = activeProject.getSecrets().integrations.bluesky
 
     await agent.login({
         identifier: creds.handle!,
@@ -101,6 +103,7 @@ const getBlueskyAgent = async () => {
  */
 export const sendBlueskyPost = async (text: string, url?: string) => {
     const agent = await getBlueskyAgent()
+    const { RichText } = await import("@atproto/api")
     const rt = new RichText({ text })
     await rt.detectFacets(agent)
 
@@ -119,6 +122,7 @@ export const sendBlueskyPostWithEmbed = async (
     thumb: Blob,
 ) => {
     const agent = await getBlueskyAgent()
+    const { RichText } = await import("@atproto/api")
     const rt = new RichText({ text })
     await rt.detectFacets(agent)
 
@@ -139,6 +143,6 @@ export const sendBlueskyPostWithEmbed = async (
 
     return {
         id: postId,
-        handle: agent.sessionManager.session.handle,
+        handle: agent.sessionManager.session?.handle,
     }
 }

@@ -1,40 +1,25 @@
-import { readFileSync } from "node:fs"
 import * as path from "node:path"
-import {
-    app,
-    dialog,
-    Menu,
-    nativeImage,
-    Notification,
-    shell,
-    Tray,
-} from "electron"
+import { app, dialog, Notification, shell } from "electron"
 import { Conf } from "electron-conf/main"
 
 import config from "../config/index.js"
-import {
-    getFrontMatterFromFile,
-    renderMdToHtml,
-    renderFormToHtml,
-} from "../templater.js"
 import strings from "../config/strings.js"
-import { trustedExternalURLs } from "../config/urls.js"
+import { urlIsTrusted } from "../config/urls.js"
 
 export const APP_PATH = app.getAppPath()
 export const USER_DATA_PATH = app.getPath("userData")
 export const LOG_PATH = path.join(app.getPath("userData"), config.LOG_FILENAME)
 
-export const APP_SETTINGS = new Conf(config.APP_SETTINGS_DEFAULTS)
+export const APP_SETTINGS = new Conf({ defaults: config.APP_SETTINGS_DEFAULTS })
 
-export function createTray() {
-    return new Tray(nativeImage.createFromDataURL(config.ICON))
-}
-
-export function openExternalUrl(url) {
-    if (trustedExternalURLs.includes(url)) {
+export function openExternalUrl(url, webContents) {
+    if (urlIsTrusted(url)) {
         shell.openExternal(url)
     } else {
         logger.warn(`tried to open non-trusted URL ${url}`)
+        if (webContents) {
+            webContents.send("alert", strings.popups.unsafeUrl(url))
+        }
     }
 }
 
@@ -72,6 +57,14 @@ export function showPrompt(message, type = "none", buttons = null) {
     })
 }
 
-export function showFilePicker(config) {
-    return dialog.showOpenDialogSync(config)
+export async function handlePickDirectory(attachToWindow) {
+    const { canceled, filePaths } = await dialog.showOpenDialog(
+        attachToWindow,
+        {
+            properties: ["openDirectory"],
+        },
+    )
+    if (!canceled) {
+        return filePaths[0]
+    }
 }

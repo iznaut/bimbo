@@ -19,6 +19,7 @@ export default {
             `unable to find project file at ${path}, removing from project list`,
     },
     menu: {
+        about: "about",
         projects: {
             create: `🆕 create new project`,
             import: `🆒 import existing project`,

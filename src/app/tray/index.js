@@ -21,6 +21,7 @@ import { postToBugsplat } from "../bugsplat.js"
 import { getProjectsMenu } from "./projects-menu.js"
 import { getDeployMenuItems } from "./deploy-menu.js"
 import { getSettingsMenu } from "./settings-menu.js"
+import { openPageInWindow } from "../window.js"
 
 let tray // instantiated in initializeTray() when app is ready
 let trayMenu // the menu itself, made available for quick changes
@@ -152,6 +153,12 @@ export function rebuildTray(showDebugMenu = false) {
                 },
             ]),
         },
+        {
+                    label: strings.menu.about,
+                    click: async () => {
+                        await openPageInWindow("about")
+                    },
+                },
         {
             label: strings.menu.exit,
             role: "quit",
